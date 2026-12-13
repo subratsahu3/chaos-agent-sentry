@@ -1,0 +1,26 @@
+{
+  "name": "chaos-agent-sentry",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Adversarial Self-Healing Multi-Agent Swarm & Chaos Debugger instrumented with Sentry AI Agent Monitoring",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sentry/node": "^10.0.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "openai": "^4.85.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}
