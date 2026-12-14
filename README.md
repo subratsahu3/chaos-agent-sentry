@@ -2,6 +2,8 @@
 
 Built for the **Sentry Agent Tracing Challenge** (`#devchallenge #sentrychallenge`).
 
+**Live Demo:** https://chaos-agent-sentry.vercel.app
+
 AEGIS-9 is a multi-agent SRE incident responder with a live War-Room UI that runs the **exact same outage investigation** in two modes — **Chaos Mode (Before)** and **Healed Mode (After)** — and instruments every turn, LLM call, tool call, broken tool failure, and conversation thread into **Sentry AI Agent Monitoring** (`@sentry/node`).
 
 ## What Sentry Agent Tracing Captures

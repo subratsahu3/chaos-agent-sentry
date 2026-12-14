@@ -15,8 +15,10 @@ Instead of guessing why an agent is slow, burning tokens, or looping on failing 
 
 ## Demo
 
+- **Live Hosted War Room (Vercel):** https://chaos-agent-sentry.vercel.app
 - **Local War Room:** `http://localhost:4010`
-- *[Insert link to recorded demo video or hosted preview here]*
+
+![AEGIS-9 War Room A/B Benchmark](https://raw.githubusercontent.com/subratsahu3/chaos-agent-sentry/main/screenshots/aegis9-war-room.png)
 
 ## Code
 
@@ -45,7 +47,9 @@ The Sentry waterfall immediately exposed why Chaos Mode was expensive:
 
 ## Traces and Screenshots
 
-*[Attach screenshots from Sentry -> Explore -> Agents showing:]*
+![AEGIS-9 War Room A/B Benchmark](https://raw.githubusercontent.com/subratsahu3/chaos-agent-sentry/main/screenshots/aegis9-war-room.png)
+
+*[Attach screenshots from Sentry (`https://subrat-labs.sentry.io`) -> Explore -> Agents showing:]*
 1. *Chaos Mode trace waterfall with failing `gen_ai.execute_tool` spans and token spike*
 2. *Healed Mode trace waterfall showing clean `gen_ai.invoke_agent` -> `gen_ai.chat` -> `gen_ai.execute_tool` spans*
 3. *Sentry Agents / Conversations view comparing token usage and error rate*
