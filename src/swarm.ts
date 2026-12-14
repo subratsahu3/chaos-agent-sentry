@@ -1,4 +1,4 @@
-import OpenAI from 'openai';
+import { OpenAI } from 'openai';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import { SCENARIOS, type IncidentId } from './scenarios.js';
 import { createSandbox, executeSandboxTool, TOOL_DEFINITIONS, type SandboxState } from './tools.js';
@@ -109,8 +109,7 @@ async function runLiveSwarm(
     throw new Error('Missing LLM_API_KEY for live provider mode');
   }
 
-  const OpenAICtor = (OpenAI as unknown as { default?: typeof OpenAI }).default ?? OpenAI;
-  const client = instrumentClient(new OpenAICtor({ baseURL, apiKey, timeout: 30000 }));
+  const client = instrumentClient(new OpenAI({ baseURL, apiKey, timeout: 30000 }));
   const isChaos = req.mode === 'chaos';
 
   let inputTokens = 0;

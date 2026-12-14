@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import * as Sentry from '@sentry/node';
 import { EventEmitter } from 'node:events';
-import type OpenAI from 'openai';
+import type { OpenAI } from 'openai';
 
 export interface TelemetryEvent {
   id: string;
