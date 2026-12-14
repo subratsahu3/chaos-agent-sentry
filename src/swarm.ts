@@ -46,6 +46,7 @@ export interface RunResult {
   rootCauseSummary: string;
   patchApplied: Record<string, unknown>;
   fallbackNote?: string;
+  events?: import('./telemetry.js').TelemetryEvent[];
 }
 
 export interface BenchmarkResult {
@@ -660,59 +661,69 @@ export async function runSwarmIncident(req: RunRequest): Promise<RunResult> {
   const conversationId = req.conversationId || `aegis_conv_${req.incidentId}_${Date.now().toString(36)}`;
   const sandbox = createSandbox(req.incidentId);
   const providerMode: ProviderMode = req.providerMode || 'auto';
+  const collectedEvents: import('./telemetry.js').TelemetryEvent[] = [];
+  const onEvt = (evt: import('./telemetry.js').TelemetryEvent) => {
+    if (evt.runId === runId) collectedEvents.push(evt);
+  };
+  telemetryBus.on('event', onEvt);
 
-  const result = await runWithRootTrace(
-    `aegis-9.${req.mode}.${req.incidentId}`,
-    conversationId,
-    req.mode,
-    async (traceId) => {
-      const hasLiveKey = Boolean((req.llmApiKey || process.env.LLM_API_KEY || '').trim());
-      let core: Omit<RunResult, 'runId' | 'conversationId' | 'traceId' | 'totalDurationMs'>;
+  try {
+    const result = await runWithRootTrace(
+      `aegis-9.${req.mode}.${req.incidentId}`,
+      conversationId,
+      req.mode,
+      async (traceId) => {
+        const hasLiveKey = Boolean((req.llmApiKey || process.env.LLM_API_KEY || '').trim());
+        let core: Omit<RunResult, 'runId' | 'conversationId' | 'traceId' | 'totalDurationMs'>;
 
-      if (providerMode === 'live' || (providerMode === 'auto' && hasLiveKey)) {
-        try {
-          core = await runLiveSwarm(req, runId, conversationId, traceId, sandbox);
-        } catch (err) {
-          if (providerMode === 'live') throw err;
-          const note = `Live LLM fallback -> trace simulator (${err instanceof Error ? err.message : String(err)})`;
-          core = await runSimulatedSwarm(req, runId, conversationId, traceId, createSandbox(req.incidentId), note);
+        if (providerMode === 'live' || (providerMode === 'auto' && hasLiveKey)) {
+          try {
+            core = await runLiveSwarm(req, runId, conversationId, traceId, sandbox);
+          } catch (err) {
+            if (providerMode === 'live') throw err;
+            const note = `Live LLM fallback -> trace simulator (${err instanceof Error ? err.message : String(err)})`;
+            core = await runSimulatedSwarm(req, runId, conversationId, traceId, createSandbox(req.incidentId), note);
+          }
+        } else {
+          core = await runSimulatedSwarm(req, runId, conversationId, traceId, sandbox);
         }
-      } else {
-        core = await runSimulatedSwarm(req, runId, conversationId, traceId, sandbox);
-      }
 
-      const finalResult: RunResult = {
-        runId,
-        conversationId,
-        traceId,
-        totalDurationMs: Date.now() - start,
-        ...core,
-      };
+        const finalResult: RunResult = {
+          runId,
+          conversationId,
+          traceId,
+          totalDurationMs: Date.now() - start,
+          ...core,
+        };
 
-      telemetryBus.emitTelemetry({
-        id: `${runId}-summary`,
-        runId,
-        conversationId,
-        traceId,
-        ts: new Date().toISOString(),
-        kind: 'summary',
-        mode: req.mode,
-        name: `${req.mode.toUpperCase()} Run Completed`,
-        status: finalResult.resolved ? 'ok' : 'error',
-        durationMs: finalResult.totalDurationMs,
-        inputTokens: finalResult.inputTokens,
-        outputTokens: finalResult.outputTokens,
-        wastedTokens: finalResult.wastedTokens,
-        model: finalResult.model,
-        payload: finalResult,
-      });
+        telemetryBus.emitTelemetry({
+          id: `${runId}-summary`,
+          runId,
+          conversationId,
+          traceId,
+          ts: new Date().toISOString(),
+          kind: 'summary',
+          mode: req.mode,
+          name: `${req.mode.toUpperCase()} Run Completed`,
+          status: finalResult.resolved ? 'ok' : 'error',
+          durationMs: finalResult.totalDurationMs,
+          inputTokens: finalResult.inputTokens,
+          outputTokens: finalResult.outputTokens,
+          wastedTokens: finalResult.wastedTokens,
+          model: finalResult.model,
+          payload: finalResult,
+        });
 
-      return finalResult;
-    },
-  );
+        finalResult.events = collectedEvents;
+        return finalResult;
+      },
+    );
 
-  await flushSentry();
-  return result;
+    await flushSentry();
+    return result;
+  } finally {
+    telemetryBus.off('event', onEvt);
+  }
 }
 
 export async function runAbBenchmark(req: Omit<RunRequest, 'mode'>): Promise<BenchmarkResult> {

@@ -266,6 +266,7 @@
     };
 
     let scenarios = [];
+    const seenEvents = new Set();
 
     function renderScenarioInfo() {
       const s = scenarios.find((x) => x.id === els.scenarioSelect.value);
@@ -291,6 +292,9 @@
     }
 
     function appendSpan(evt) {
+      const key = `${evt.id}:${evt.status}`;
+      if (seenEvents.has(key)) return;
+      seenEvents.add(key);
       if (els.waterfall.firstElementChild?.classList.contains('sub')) {
         els.waterfall.innerHTML = '';
       }
@@ -310,6 +314,12 @@
         </div>
       `;
       els.waterfall.prepend(row);
+    }
+
+    function appendRunEvents(run) {
+      if (Array.isArray(run?.events)) {
+        for (const evt of run.events) appendSpan(evt);
+      }
     }
 
     async function loadInit() {
@@ -376,6 +386,7 @@
         const run = await res.json();
         if (run.error) throw new Error(run.error);
         renderRunCard('chaos', run);
+        appendRunEvents(run);
       } catch (err) {
         alert(err.message);
       } finally {
@@ -398,6 +409,7 @@
         const run = await res.json();
         if (run.error) throw new Error(run.error);
         renderRunCard('healed', run);
+        appendRunEvents(run);
       } catch (err) {
         alert(err.message);
       } finally {
@@ -420,6 +432,8 @@
         if (bench.error) throw new Error(bench.error);
         renderRunCard('chaos', bench.chaos);
         renderRunCard('healed', bench.healed);
+        appendRunEvents(bench.chaos);
+        appendRunEvents(bench.healed);
         document.getElementById('statTokensSaved').textContent = `${bench.delta.tokensSaved}`;
         document.getElementById('statTokenPct').textContent = `${bench.delta.tokenReductionPct}% reduction`;
         document.getElementById('statBrokenTools').textContent = `${bench.chaos.brokenToolCalls} → ${bench.healed.brokenToolCalls}`;
