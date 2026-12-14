@@ -109,7 +109,8 @@ async function runLiveSwarm(
     throw new Error('Missing LLM_API_KEY for live provider mode');
   }
 
-  const client = instrumentClient(new OpenAI({ baseURL, apiKey, timeout: 30000 }));
+  const OpenAICtor = (OpenAI as unknown as { default?: typeof OpenAI }).default ?? OpenAI;
+  const client = instrumentClient(new OpenAICtor({ baseURL, apiKey, timeout: 30000 }));
   const isChaos = req.mode === 'chaos';
 
   let inputTokens = 0;
