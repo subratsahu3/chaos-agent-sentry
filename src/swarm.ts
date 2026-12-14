@@ -711,7 +711,7 @@ export async function runSwarmIncident(req: RunRequest): Promise<RunResult> {
           outputTokens: finalResult.outputTokens,
           wastedTokens: finalResult.wastedTokens,
           model: finalResult.model,
-          payload: finalResult,
+          detail: `${finalResult.totalTokens} tokens · ${finalResult.brokenToolCalls} broken tools`,
         });
 
         finalResult.events = collectedEvents;

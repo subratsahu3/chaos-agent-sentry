@@ -1,5 +1,4 @@
 import '../src/instrument.js';
-import { createApp } from '../src/app.js';
+import app from '../src/app.js';
 
-const app = createApp();
 export default app;

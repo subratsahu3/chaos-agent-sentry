@@ -49,6 +49,9 @@ describe('AEGIS-9 Chaos vs Healed Agent Swarm & Sentry Span Schema', () => {
     expect(bench.healed.totalTokens).toBeLessThan(bench.chaos.totalTokens);
     expect(bench.delta.tokenReductionPct).toBeGreaterThan(50);
 
+    expect(() => JSON.stringify(bench)).not.toThrow();
+    expect(bench.chaos.events?.length).toBeGreaterThan(0);
+    expect(bench.healed.events?.length).toBeGreaterThan(0);
     await Sentry.flush(1000);
     expect(capturedTransactions.length).toBeGreaterThanOrEqual(2);
 
