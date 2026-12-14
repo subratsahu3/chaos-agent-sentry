@@ -47,12 +47,23 @@ The Sentry waterfall immediately exposed why Chaos Mode was expensive:
 
 ## Traces and Screenshots
 
-![AEGIS-9 War Room A/B Benchmark](https://raw.githubusercontent.com/subratsahu3/chaos-agent-sentry/main/screenshots/aegis9-war-room.png)
+### 1. Full 21-Span Trace Waterfall (Chaos vs. Healed Side-by-Side)
+Notice the two failing red `gen_ai.execute_tool` spans (`fetch_service_logs` and `query_metrics`) inside `ChaosTriageAgent` (`504.39ms`) vs. the clean `GuardedHealerAgent` run (`137.68ms`) in the same trace (`530d4791518944d1a0e201ed2068d55b`):
 
-*[Attach screenshots from Sentry (`https://subrat-labs.sentry.io`) -> Explore -> Agents showing:]*
-1. *Chaos Mode trace waterfall with failing `gen_ai.execute_tool` spans and token spike*
-2. *Healed Mode trace waterfall showing clean `gen_ai.invoke_agent` -> `gen_ai.chat` -> `gen_ai.execute_tool` spans*
-3. *Sentry Agents / Conversations view comparing token usage and error rate*
+![Sentry 21-Span Trace Waterfall](https://raw.githubusercontent.com/subratsahu3/chaos-agent-sentry/main/screenshots/sentry-trace-waterfall.png)
+
+### 2. Sentry Explore → Agents → Conversations (Multi-Turn Comparison)
+Each Chaos vs. Healed run shares a `gen_ai.conversation.id`, making the `2 errors -> 0 errors` and `1.00s -> 134.68ms` improvement immediately visible in Sentry Conversations:
+
+![Sentry Explore Agents Conversations](https://raw.githubusercontent.com/subratsahu3/chaos-agent-sentry/main/screenshots/sentry-conversations.png)
+
+### 3. Sentry Explore → Agents → LLM Calls & Tool Breakdown
+Aggregated agent runs (`ChaosTriageAgent`, `GuardedHealerAgent`, `RedTeamVerifierAgent`), tool call counts, and inspected `gen_ai.output.messages`:
+
+![Sentry Explore Agents LLM Calls](https://raw.githubusercontent.com/subratsahu3/chaos-agent-sentry/main/screenshots/sentry-explore-agents.png)
+
+### 4. AEGIS-9 War Room A/B Benchmark
+![AEGIS-9 War Room A/B Benchmark](https://raw.githubusercontent.com/subratsahu3/chaos-agent-sentry/main/screenshots/aegis9-war-room.png)
 
 ## Bonus
 
