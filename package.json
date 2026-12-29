@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@sentry/node": "^10.0.0",
+    "@sentry/node": "^11.29.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "openai": "^4.85.0"
