@@ -14,7 +14,7 @@
     "@sentry/node": "^10.0.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "openai": "^4.85.0"
+    "openai": "^7.82.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
