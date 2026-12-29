@@ -1,0 +1,169 @@
+name: Security & Fingerprint
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  security-and-fingerprint:
+    name: Security Audit, Fingerprint & SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify SHA-256 Merkle fingerprint manifest
+        run: python scripts/verify_fingerprint.py --verify
+
+      - name: Run static AST, secret-pattern, and workflow security gates
+        run: |
+          python - <<'PY'
+          import ast, pathlib, re, sys
+
+          skip_dirs = {".git", "__pycache__", ".venv", "venv", "dist", "build", "node_modules", ".test-dist", "security-artifacts"}
+          findings = []
+
+          def iter_files():
+              for p in sorted(pathlib.Path(".").rglob("*")):
+                  if not p.is_file() or any(part in skip_dirs for part in p.parts):
+                      continue
+                  yield p
+
+          for p in iter_files():
+              if p.suffix != ".py" or (p.parts and p.parts[0] in {"tests", "test"}):
+                  continue
+              try:
+                  tree = ast.parse(p.read_text(encoding="utf-8", errors="ignore"), filename=str(p))
+              except SyntaxError as exc:
+                  findings.append(f"SYNTAX: {p}: {exc}")
+                  continue
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Call):
+                      if isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}:
+                          findings.append(f"AST-{node.func.id.upper()}: {p}:{node.lineno}")
+                      if isinstance(node.func, ast.Attribute):
+                          attr = node.func.attr
+                          val = node.func.value.id if isinstance(node.func.value, ast.Name) else ""
+                          if val == "os" and attr == "system":
+                              findings.append(f"AST-OS-SYSTEM: {p}:{node.lineno}")
+                          if val == "pickle" and attr in {"load", "loads"}:
+                              findings.append(f"AST-PICKLE: {p}:{node.lineno}")
+                          if val == "tempfile" and attr == "mktemp":
+                              findings.append(f"AST-MKTEMP: {p}:{node.lineno}")
+                          if val == "subprocess" and attr in {"run", "Popen", "call", "check_output", "check_call"}:
+                              for kw in node.keywords:
+                                  if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                                      findings.append(f"AST-SHELL-TRUE: {p}:{node.lineno}")
+
+          secret_patterns = [
+              ("AWS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+              ("GITHUB_PAT", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b")),
+              ("GITHUB_FINE_PAT", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b")),
+              ("PRIVATE_KEY", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")),
+              ("SLACK_TOKEN", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
+          ]
+          for p in iter_files():
+              if p.parts and p.parts[0] in {"tests", "test"}:
+                  continue
+              if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".zip", ".wasm", ".mp4", ".mp3", ".sqlite", ".db", ".apk"}:
+                  continue
+              try:
+                  text = p.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              for idx, line in enumerate(text.splitlines(), 1):
+                  if any(tok in line for tok in ("secret-sentry: ignore", "senku-allow-secret", "nosec")):
+                      continue
+                  for label, pat in secret_patterns:
+                      if pat.search(line):
+                          findings.append(f"SECRET-{label}: {p}:{idx}")
+
+          wf_dir = pathlib.Path(".github/workflows")
+          if wf_dir.is_dir():
+              for wf in sorted(list(wf_dir.glob("*.yml")) + list(wf_dir.glob("*.yaml"))):
+                  text = wf.read_text(encoding="utf-8")
+                  if not re.search(r"^permissions\s*:", text, re.MULTILINE):
+                      findings.append(f"WF-PERMS: {wf}: missing top-level permissions")
+                  if re.search(r"permissions\s*:\s*write-all", text):
+                      findings.append(f"WF-WRITEALL: {wf}: forbidden write-all")
+                  prt = "pull_request" + "_target"
+                  if re.search(rf"\bon\s*:[\s\S]*?{prt}\b", text):
+                      findings.append(f"WF-PRT: {wf}: review {prt}")
+
+          if findings:
+              print("SECURITY AUDIT FAILED:")
+              for item in findings:
+                  print(f"  - {item}")
+              sys.exit(1)
+          print("Security audit passed.")
+          PY
+
+      - name: Generate deterministic CycloneDX 1.5 SBOM
+        run: |
+          python - <<'PY'
+          import json, pathlib, tomllib
+
+          out_dir = pathlib.Path("security-artifacts")
+          out_dir.mkdir(exist_ok=True)
+          name = pathlib.Path(".").resolve().name
+          version = "0.0.0"
+          license_id = "MIT"
+          deps = []
+
+          pp = pathlib.Path("pyproject.toml")
+          if pp.is_file():
+              data = tomllib.loads(pp.read_text(encoding="utf-8"))
+              proj = data.get("project", {})
+              name = proj.get("name", name)
+              version = proj.get("version", version)
+              lic = proj.get("license", license_id)
+              license_id = lic.get("text", license_id) if isinstance(lic, dict) else str(lic)
+              deps.extend(proj.get("dependencies", []))
+
+          pj = pathlib.Path("package.json")
+          if pj.is_file():
+              pkg = json.loads(pj.read_text(encoding="utf-8"))
+              name = pkg.get("name", name)
+              version = pkg.get("version", version)
+              for k, v in sorted(pkg.get("dependencies", {}).items()):
+                  deps.append(f"{k}@{v}")
+
+          sbom = {
+              "bomFormat": "CycloneDX",
+              "specVersion": "1.5",
+              "version": 1,
+              "metadata": {
+                  "component": {
+                      "type": "application",
+                      "name": name,
+                      "version": version,
+                      "licenses": [{"license": {"id": license_id}}],
+                  }
+              },
+              "components": [{"type": "library", "name": d} for d in deps],
+          }
+          (out_dir / "sbom.cdx.json").write_text(json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
+          print(f"Generated sbom.cdx.json ({len(deps)} dependencies).")
+          PY
+
+      - name: Upload security artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-provenance
+          path: |
+            security-artifacts/sbom.cdx.json
+            SHA256SUMS.txt
+          retention-days: 30
